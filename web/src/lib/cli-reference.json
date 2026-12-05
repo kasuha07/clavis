@@ -1625,7 +1625,7 @@
         {
           "name": "expires-in-days",
           "type": "int",
-          "usage": "token lifetime (agents default to 1 day, max 7)"
+          "usage": "token lifetime in days (agent default and maximum are server-configured)"
         },
         {
           "name": "gcp-service-account",

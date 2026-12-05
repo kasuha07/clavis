@@ -28,6 +28,13 @@ server:
     # token: "<at least 24 random characters>"
     # owner_email: you@example.com
 
+# Static agent-token policy. Delegated one-hour sessions are unchanged.
+# Durations use Go syntax: 24h = 1 day, 2160h = 90 days.
+agent:
+  token:
+    default_ttl: 24h
+    max_ttl: 2160h
+
 database:
   driver: sqlite
   path: "./data/clavis.db"

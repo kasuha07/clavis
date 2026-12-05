@@ -138,9 +138,12 @@ args = ["mcp", "--agent", "codex"]
 
 Agents running without a person logged in (CI bots, remote agents) can use the
 agent token printed by `clavis identities create`, with `CLAVIS_TOKEN=clv_at_…`
-in the environment of `clavis mcp`. It lasts one day by default, seven days at
-most. Keep it out of any file or environment the agent itself can read;
-`clavis mcp` prints a warning when it runs this way.
+in the environment of `clavis mcp`. Its default lifetime is one day. The
+server-configured maximum defaults to 90 days and can be raised to at most
+365 days. Request a longer lifetime with `--expires-in-days`; requests above
+the configured maximum are rejected. Keep the token out of any file or
+environment the agent itself can read; `clavis mcp` prints a warning when it
+runs this way.
 
 ### Other clients
 

@@ -17,6 +17,8 @@ description: "Variables the CLI reads, for CI, containers and scripts."
 | `CLAVIS_SERVER` | Server URL, like `--server`. |
 | `CLAVIS_ORG`, `CLAVIS_PROJECT`, `CLAVIS_ENV` | Like `--org`, `--project`, `--env`. Override `.clavis.yaml`. |
 | `CLAVIS_AGENT` | Agent identity for `clavis mcp`, like `--agent`. |
+| `CLAVIS_AGENT_TOKEN_DEFAULT_TTL` | Server-side default static agent-token lifetime. Go duration, e.g. `24h`. |
+| `CLAVIS_AGENT_TOKEN_MAX_TTL` | Server-side maximum static agent-token lifetime. Defaults to `2160h` (90 days); hard limit is 365 days. |
 | `CLAVIS_CREDENTIAL_FILE` | Keep the login token in this file (mode `0600`) instead of the OS keychain. Useful in containers. |
 | `CLAVIS_CACHE_DIR` | Where the offline cache lives. |
 | `CLAVIS_SERVER_FINGERPRINT` | Expected SHA-256 of a self-signed server's certificate or public key. Trusts it without a prompt. |
