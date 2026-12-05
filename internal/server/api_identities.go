@@ -137,12 +137,12 @@ type rotateIdentityTokenInput struct {
 	Org    string           `path:"org"`
 	ID     string           `path:"id"`
 	Reauth string           `header:"X-Clavis-Reauth"`
-	Body   *rotateTokenBody `required:"false" doc:"Token lifetime options; empty body keeps the default 90 days"`
+	Body   *rotateTokenBody `required:"false" doc:"Token lifetime options; omitted lifetime uses the server default for agents and 90 days for machines"`
 }
 
 type rotateTokenBody struct {
-	ExpiresInDays *int `json:"expires_in_days,omitempty" doc:"Token lifetime in days; clamped to [1,365] (agent tokens [1,7])"`
-	TTLSeconds    *int `json:"ttl_seconds,omitempty" doc:"Token lifetime in seconds; rounded up to whole days"`
+	ExpiresInDays *int `json:"expires_in_days,omitempty" doc:"Token lifetime in days; agent tokens cannot exceed the configured server maximum"`
+	TTLSeconds    *int `json:"ttl_seconds,omitempty" doc:"Token lifetime in seconds; rounded up to whole days and subject to the server maximum"`
 	ExpiresAt     any  `json:"expires_at,omitempty" doc:"Not supported; use expires_in_days or ttl_seconds"`
 	TTL           any  `json:"ttl,omitempty" doc:"Not supported; use expires_in_days or ttl_seconds"`
 }
@@ -151,7 +151,7 @@ type rotateTokenBody struct {
 // (expires_at, ttl) yield a validation error instead of being ignored.
 func tokenRotateDays(in *rotateTokenBody) (int, error) {
 	if in == nil {
-		return 90, nil
+		return 0, nil
 	}
 	if in.ExpiresAt != nil {
 		return 0, fmt.Errorf("%w: expires_at is not supported for identity tokens; use expires_in_days or ttl_seconds", service.ErrValidation)
@@ -169,10 +169,13 @@ func tokenRotateDays(in *rotateTokenBody) (int, error) {
 		if *in.TTLSeconds <= 0 {
 			return 0, fmt.Errorf("%w: ttl_seconds must be positive", service.ErrValidation)
 		}
+		if *in.TTLSeconds > 365*24*60*60 {
+			return 0, fmt.Errorf("%w: ttl_seconds cannot exceed 365 days", service.ErrValidation)
+		}
 		// Round up to whole days; a 60s token is a 1-day token.
 		return (*in.TTLSeconds + 86399) / 86400, nil
 	default:
-		return 90, nil
+		return 0, nil
 	}
 }
 

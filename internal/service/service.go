@@ -66,6 +66,10 @@ type Service struct {
 	Bus        *events.Bus
 	SigningKey ed25519.PrivateKey
 	Now        func() time.Time
+	// AgentTokenDefaultTTL and AgentTokenMaxTTL are configured by the server.
+	// They affect static agent identity tokens, not delegated human sessions.
+	AgentTokenDefaultTTL time.Duration
+	AgentTokenMaxTTL     time.Duration
 	// BreachCheck is optional. When set, passwords are checked with k-anonymity.
 	BreachCheck func(ctx context.Context, password string) (bool, error)
 	// SSOClient is used for OIDC discovery, token exchange, and JWKS fetches.
@@ -98,8 +102,10 @@ func New(st *store.Store, keyring *crypto.Keyring, logger *slog.Logger, bus *eve
 		Engine:       authz.New(),
 		Logger:       logger,
 		Bus:          bus,
-		Now:          time.Now,
-		ssoStates:    newSSOStateStore(time.Now),
+		Now:                  time.Now,
+		AgentTokenDefaultTTL: 24 * time.Hour,
+		AgentTokenMaxTTL:     90 * 24 * time.Hour,
+		ssoStates:            newSSOStateStore(time.Now),
 		samlTickets:  newSAMLTicketStore(time.Now),
 		webhookQueue: make(chan *audit.Event, 256),
 	}

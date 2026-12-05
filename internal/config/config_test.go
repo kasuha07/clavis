@@ -29,6 +29,10 @@ func TestDefaults(t *testing.T) {
 	if cfg.Server.Addr != ":8080" {
 		t.Fatalf("addr = %q", cfg.Server.Addr)
 	}
+	if cfg.Agent.Token.DefaultTTL.Duration() != 24*time.Hour ||
+		cfg.Agent.Token.MaxTTL.Duration() != 90*24*time.Hour {
+		t.Fatalf("agent token defaults: %+v", cfg.Agent.Token)
+	}
 	if cfg.Server.BaseURL != "http://localhost:8080" {
 		t.Fatalf("base url = %q", cfg.Server.BaseURL)
 	}
@@ -58,6 +62,10 @@ keys:
 log:
   level: debug
   format: console
+agent:
+  token:
+    default_ttl: 48h
+    max_ttl: 2880h
 `
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -78,6 +86,10 @@ log:
 	if cfg.Log.Level != "debug" || cfg.Log.Format != "console" {
 		t.Fatalf("log: %+v", cfg.Log)
 	}
+	if cfg.Agent.Token.DefaultTTL.Duration() != 48*time.Hour ||
+		cfg.Agent.Token.MaxTTL.Duration() != 2880*time.Hour {
+		t.Fatalf("agent token config: %+v", cfg.Agent.Token)
+	}
 }
 
 func TestEnvOverrides(t *testing.T) {
@@ -91,6 +103,8 @@ func TestEnvOverrides(t *testing.T) {
 	t.Setenv("CLAVIS_DEV", "true")
 	t.Setenv("CLAVIS_MAX_BODY_BYTES", "4096")
 	t.Setenv("CLAVIS_READ_TIMEOUT", "7s")
+	t.Setenv("CLAVIS_AGENT_TOKEN_DEFAULT_TTL", "48h")
+	t.Setenv("CLAVIS_AGENT_TOKEN_MAX_TTL", "4320h")
 
 	cfg, err := Load("")
 	if err != nil {
@@ -107,6 +121,10 @@ func TestEnvOverrides(t *testing.T) {
 	}
 	if cfg.Server.MaxBodyBytes != 4096 || cfg.Server.ReadTimeout.Duration().Seconds() != 7 {
 		t.Fatalf("numeric: %+v", cfg.Server)
+	}
+	if cfg.Agent.Token.DefaultTTL.Duration() != 48*time.Hour ||
+		cfg.Agent.Token.MaxTTL.Duration() != 4320*time.Hour {
+		t.Fatalf("agent token env: %+v", cfg.Agent.Token)
 	}
 }
 

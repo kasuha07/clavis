@@ -84,7 +84,7 @@ clavis identities create ci \
 <div class="cli-flag" id="flag-aws-user-id"><dt><code>--aws-user-id string</code></dt><dd>AWS user ID glob for SigV4 trust</dd></div>
 <div class="cli-flag" id="flag-branch"><dt><code>--branch string</code></dt><dd>branch claim</dd></div>
 <div class="cli-flag" id="flag-claim"><dt><code>--claim stringArray</code></dt><dd>additional OIDC claim condition key=value</dd></div>
-<div class="cli-flag" id="flag-expires-in-days"><dt><code>--expires-in-days int</code></dt><dd>token lifetime (agents default to 1 day, max 7)</dd></div>
+<div class="cli-flag" id="flag-expires-in-days"><dt><code>--expires-in-days int</code></dt><dd>token lifetime in days (agent default and maximum are server-configured)</dd></div>
 <div class="cli-flag" id="flag-gcp-service-account"><dt><code>--gcp-service-account string</code></dt><dd>GCP service account email claim</dd></div>
 <div class="cli-flag" id="flag-gh-environment"><dt><code>--gh-environment string</code></dt><dd>GitHub environment claim</dd></div>
 <div class="cli-flag" id="flag-identity-env"><dt><code>--identity-env string</code></dt><dd>environment glob scope</dd></div>

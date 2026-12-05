@@ -55,6 +55,7 @@ func (d Duration) MarshalYAML() (any, error) { return d.String(), nil }
 // Config is the root configuration.
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
+	Agent    AgentConfig    `yaml:"agent"`
 	Database DatabaseConfig `yaml:"database"`
 	Keys     KeysConfig     `yaml:"keys"`
 	Backup   BackupConfig   `yaml:"backup"`
@@ -62,6 +63,18 @@ type Config struct {
 	Email    EmailConfig    `yaml:"email"`
 	Security SecurityConfig `yaml:"security"`
 	Audit    AuditConfig    `yaml:"audit"`
+}
+
+// AgentConfig controls credentials issued to non-human agent identities.
+type AgentConfig struct {
+	Token AgentTokenConfig `yaml:"token"`
+}
+
+// AgentTokenConfig controls static agent access-token lifetimes. The hard
+// maximum is one year; MaxTTL defaults to 90 days.
+type AgentTokenConfig struct {
+	DefaultTTL Duration `yaml:"default_ttl"`
+	MaxTTL     Duration `yaml:"max_ttl"`
 }
 
 // AuditConfig controls audit event export.
@@ -260,6 +273,10 @@ func Default() *Config {
 		Log:      LogConfig{Level: "info", Format: "json"},
 		Email:    EmailConfig{Port: 587, TLS: "starttls"},
 		Security: SecurityConfig{BreachCheckURL: "https://api.pwnedpasswords.com/range/"},
+		Agent: AgentConfig{Token: AgentTokenConfig{
+			DefaultTTL: Duration(24 * time.Hour),
+			MaxTTL:     Duration(90 * 24 * time.Hour),
+		}},
 	}
 }
 
@@ -504,6 +521,8 @@ func applyEnv(c *Config) error {
 		setBool("CLAVIS_UPDATE_CHECK", &c.Server.UpdateCheck),
 		setDuration("CLAVIS_READ_TIMEOUT", &c.Server.ReadTimeout),
 		setDuration("CLAVIS_WRITE_TIMEOUT", &c.Server.WriteTimeout),
+		setDuration("CLAVIS_AGENT_TOKEN_DEFAULT_TTL", &c.Agent.Token.DefaultTTL),
+		setDuration("CLAVIS_AGENT_TOKEN_MAX_TTL", &c.Agent.Token.MaxTTL),
 		setDuration("CLAVIS_IDLE_TIMEOUT", &c.Server.IdleTimeout),
 		setDuration("CLAVIS_SHUTDOWN_TIMEOUT", &c.Server.ShutdownTimeout),
 		setDuration("CLAVIS_ACME_DNS_WAIT", &c.Server.TLS.ACMEDNSWait),
@@ -527,6 +546,18 @@ func applyEnv(c *Config) error {
 func (c *Config) Validate() error {
 	if c.Server.Addr == "" {
 		return fmt.Errorf("config: server.addr is required")
+	}
+	if c.Agent.Token.DefaultTTL.Duration() <= 0 {
+		return fmt.Errorf("config: agent.token.default_ttl must be positive")
+	}
+	if c.Agent.Token.MaxTTL.Duration() <= 0 {
+		return fmt.Errorf("config: agent.token.max_ttl must be positive")
+	}
+	if c.Agent.Token.DefaultTTL.Duration() > c.Agent.Token.MaxTTL.Duration() {
+		return fmt.Errorf("config: agent.token.default_ttl cannot exceed agent.token.max_ttl")
+	}
+	if c.Agent.Token.MaxTTL.Duration() > 365*24*time.Hour {
+		return fmt.Errorf("config: agent.token.max_ttl must be at most 365 days")
 	}
 	if c.Server.MaxBodyBytes < 1024 {
 		return fmt.Errorf("config: server.max_body_bytes must be at least 1024")

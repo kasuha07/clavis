@@ -169,7 +169,7 @@ func newIdentitiesCreateCommand(opts *Options) *cobra.Command {
 	cmd.Flags().StringArrayVar(&claims, "claim", nil, "additional OIDC claim condition key=value")
 	cmd.Flags().StringVar(&project, "project", "", "project slug scope")
 	cmd.Flags().StringVar(&environment, "identity-env", "", "environment glob scope")
-	cmd.Flags().IntVar(&expiresInDays, "expires-in-days", 0, "token lifetime (agents default to 1 day, max 7)")
+	cmd.Flags().IntVar(&expiresInDays, "expires-in-days", 0, "token lifetime in days (agent default and maximum are server-configured)")
 	return cmd
 }
 
