@@ -124,6 +124,8 @@ func New(cfg *config.Config, st *store.Store, logger *slog.Logger, rootKey crypt
 	s.bus = events.NewBus()
 	s.instanceID = uuid.NewString()
 	s.svc = service.New(st, s.keyring, logger, s.bus)
+	s.svc.AgentTokenDefaultTTL = cfg.Agent.Token.DefaultTTL.Duration()
+	s.svc.AgentTokenMaxTTL = cfg.Agent.Token.MaxTTL.Duration()
 	if st.IsPostgres() {
 		s.bus.SetNotifier(func(orgID string, event events.Event) {
 			payload, err := json.Marshal(struct {

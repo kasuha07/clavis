@@ -59,6 +59,35 @@ type TokenScope struct {
 	Environment string
 }
 
+// agentTokenTTL resolves a requested whole-day lifetime against server policy.
+// Zero selects the configured default; over-limit requests fail closed.
+func (s *Service) agentTokenTTL(requestedDays int) (time.Duration, error) {
+	defaultTTL := s.AgentTokenDefaultTTL
+	if defaultTTL <= 0 {
+		defaultTTL = 24 * time.Hour
+	}
+	maxTTL := s.AgentTokenMaxTTL
+	if maxTTL <= 0 {
+		maxTTL = 90 * 24 * time.Hour
+	}
+	if requestedDays < 0 {
+		return 0, fmt.Errorf("%w: agent token lifetime must not be negative", ErrValidation)
+	}
+	ttl := defaultTTL
+	if requestedDays > 0 {
+		// The configured hard ceiling is 365 days; check before multiplying
+		// to avoid time.Duration overflow for untrusted API input.
+		if requestedDays > 365 {
+			return 0, fmt.Errorf("%w: agent token lifetime cannot exceed 365 days", ErrValidation)
+		}
+		ttl = time.Duration(requestedDays) * 24 * time.Hour
+	}
+	if ttl > maxTTL {
+		return 0, fmt.Errorf("%w: requested agent token lifetime %s exceeds the server maximum %s", ErrValidation, ttl, maxTTL)
+	}
+	return ttl, nil
+}
+
 // IdentityView is an identity with its token metadata.
 type IdentityView struct {
 	Identity *store.Identity
@@ -165,21 +194,21 @@ func (s *Service) CreateIdentity(ctx context.Context, actor authz.Actor, orgSlug
 	if environment == "" {
 		environment = "*"
 	}
-	ttlDays := in.ExpiresInDays
+	var tokenTTL time.Duration
 	if in.Type == "agent" {
-		if ttlDays <= 0 {
-			ttlDays = 1
-		}
-		if ttlDays > 7 {
-			ttlDays = 7
+		tokenTTL, err = s.agentTokenTTL(in.ExpiresInDays)
+		if err != nil {
+			return nil, err
 		}
 	} else {
+		ttlDays := in.ExpiresInDays
 		if ttlDays <= 0 {
 			ttlDays = 90
 		}
 		if ttlDays > 365 {
 			ttlDays = 365
 		}
+		tokenTTL = time.Duration(ttlDays) * 24 * time.Hour
 	}
 
 	trustJSON := "{}"
@@ -209,7 +238,7 @@ func (s *Service) CreateIdentity(ctx context.Context, actor authz.Actor, orgSlug
 		OrgID:           org.ID,
 		Name:            name,
 		Type:            in.Type,
-		TokenTTLSeconds: ttlDays * 24 * 3600,
+		TokenTTLSeconds: int(tokenTTL / time.Second),
 		OIDCTrust:       trustJSON,
 		AWSTrust:        awsTrustJSON,
 	}
@@ -226,7 +255,7 @@ func (s *Service) CreateIdentity(ctx context.Context, actor authz.Actor, orgSlug
 	for _, perm := range agentPermissions {
 		scopes.Permissions = append(scopes.Permissions, string(perm))
 	}
-	token, record, err := s.newToken(ctx, identity, scopes, time.Duration(ttlDays)*24*time.Hour)
+	token, record, err := s.newToken(ctx, identity, scopes, tokenTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -359,26 +388,27 @@ func (s *Service) RotateIdentityToken(ctx context.Context, actor authz.Actor, or
 			return nil, fmt.Errorf("%w: recreate this identity to explicitly assign its custom role", ErrValidation)
 		}
 	}
-	if _, err := s.Store.DeleteTokensForIdentity(ctx, identity.ID); err != nil {
-		return nil, err
-	}
-	days := expiresInDays
+	var tokenTTL time.Duration
 	if identity.Type == "agent" {
-		if days <= 0 {
-			days = 1
-		}
-		if days > 7 {
-			days = 7
+		tokenTTL, err = s.agentTokenTTL(expiresInDays)
+		if err != nil {
+			return nil, err
 		}
 	} else {
+		days := expiresInDays
 		if days <= 0 {
 			days = 90
 		}
 		if days > 365 {
 			days = 365
 		}
+		tokenTTL = time.Duration(days) * 24 * time.Hour
 	}
-	token, record, err := s.newToken(ctx, identity, scopes, time.Duration(days)*24*time.Hour)
+	// Validate the requested lifetime before revoking the existing token.
+	if _, err := s.Store.DeleteTokensForIdentity(ctx, identity.ID); err != nil {
+		return nil, err
+	}
+	token, record, err := s.newToken(ctx, identity, scopes, tokenTTL)
 	if err != nil {
 		return nil, err
 	}
